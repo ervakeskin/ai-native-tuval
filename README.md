@@ -2,7 +2,7 @@
 
 Tuval, bomboş bir sayfayla açılan **AI-native** bir web uygulamasıdır. Kullanıcı ne istediğini yazdıkça yapay zekâ tuvale kutular (widget'lar) ekler, var olan kutuları günceller ya da siler. Sayfa böylece adım adım kullanıcının ihtiyacına göre faydalı bir araca dönüşür: bir çalışma takvimi, bir yapılacaklar listesi, bir grafik, bir zamanlayıcı…
 
-**Canlı link:** _(Vercel adresini buraya ekle)_ · **Demo videosu:** _(YouTube linkini buraya ekle)_
+**Canlı link:** https://ai-native-tuval-seven.vercel.app · **Demo videosu:** https://youtu.be/TlE3pZS5Ny4
 
 | Boş tuval | Önizleme: "Saklayayım mı?" |
 |---|---|
@@ -21,7 +21,7 @@ Tuval, bomboş bir sayfayla açılan **AI-native** bir web uygulamasıdır. Kull
 | Z5 | Pin, taşı, boyutlandır | 12 sütunlu serbest ızgara: başlıktan sürükle, sağ alt köşeden boyutlandır ya da "sağa taşı", "büyüt" yaz. |
 | Z6 | Düzenle ve sil | Ana giriş alanından ya da kutu menüsündeki "AI ile düzenle" ile. "Geri al" vardır. |
 | Z7 | Kalıcılık | Kutular, konumları ve boyutları kullanıcı başına saklanır. |
-| Z8 | Canlı yayın | Vercel (aşağıda). |
+| Z8 | Canlı yayın | [Vercel](https://ai-native-tuval-seven.vercel.app). |
 | Z9 | Hata yönetimi | API hatası, zaman aşımı (45 sn), bozuk çıktı, kota ve kopuk bağlantı için ayrı Türkçe mesajlar. Tuval korunur. |
 
 ### İlk sürüme göre yeni eklenenler
