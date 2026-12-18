@@ -111,11 +111,3 @@ export function applyOperations(blocks: Block[], ops: Operation[]): ApplyResult 
 
   return { blocks: state, changedIds: [...changed], message, skipped };
 }
-
-/** Kullanıcının sürükleme/boyutlandırma sonucunu tek seferde yazar. */
-export function applyLayouts(blocks: Block[], layouts: Map<string, NonNullable<Block["layout"]>>): Block[] {
-  return blocks.map((b) => {
-    const l = layouts.get(b.id);
-    return l ? { ...b, layout: clampLayout(l) } : b;
-  });
-}

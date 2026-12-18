@@ -6,9 +6,13 @@ import { BLOCK_TYPES, type CanvasRequest } from "@/lib/types";
    API anahtarı istemciye hiçbir zaman gönderilmez. */
 
 const DEFAULT_CLAUDE_MODEL = "claude-opus-5-5";
-const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"; // ücretsiz katmanı var
+// Üçünün de ücretsiz katmanı var; lite modeller bu iş için yeterli ve belirgin hızlı.
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_GEMINI_FALLBACK = "gemini-3.1-flash-lite,gemini-3.8-flash";
 /** Route'un maxDuration sınırından (60 sn) önce düzgün bir hata dönebilmek için. */
 const TIMEOUT_MS = 45_000;
+/** Yedeği varken tek bir Gemini denemesine ayrılan süre. */
+const ATTEMPT_MS = 12_000;
 const TOOL_NAME = "apply_canvas_operations";
 
 /** Sunucu tarafı yedek modele geçişi (refusal fallback) destekleyen modeller. */
@@ -42,6 +46,8 @@ Kurallar:
 - Her yanıtta en fazla bir kısa "message" işlemi olsun (1-2 cümle, ne yaptığını söyler).
 - Kullanıcı Türkçe yazarsa tüm içerik Türkçe olsun.
 - Kullanıcının elle yaptığı değişiklikler (işaretlenmiş maddeler vb.) mevcut durumda görünür; bunları koru.
+- Kullanıcı kutu türünü söylerse ona uy: "not al" → note, "liste" / "yapılacaklar" → checklist.
+- Özel adları Türkçe harfleriyle yaz ("Istanbul" değil "İstanbul").
 - Asla HTML veya JavaScript üretme. Sadece aşağıdaki kutu tiplerini veriyle doldur.
 - Sadece soru soruyorsan bile cevabını bir "message" işlemi olarak gönder.
 - Bilmediğin kişisel verileri uydurma. Örnek veri koyduysan bunu "message" içinde söyle.
@@ -68,7 +74,7 @@ Kutu tipleri ve data şekilleri:
 - code: {"language": string, "code": string}
 - kpi: {"value": string|number, "label": string, "change"?: number (yüzde), "unit"?: string}
 - link-list: {"links": [{"title": string, "url": "https://...", "description"?: string}]}
-- countdown: {"target": "YYYY-MM-DDTHH:MM", "start"?: "YYYY-MM-DDTHH:MM" (şu an), "showProgress"?: boolean (ilerleme çubuğu), "note"?: string}  (belirli bir tarihe geri sayım; dakika sayacı için timer kullan)
+- countdown: {"target": "YYYY-MM-DDTHH:MM", "start"?: "YYYY-MM-DDTHH:MM" (şu an), "showProgress"?: boolean (ilerleme çubuğu; yalnızca kullanıcı isterse true gönder), "note"?: string}  (belirli bir tarihe geri sayım; dakika sayacı için timer kullan)
 - weather: {"city": string}  (veriyi kutu kendisi canlı çeker; sıcaklık uydurma)
 - clock: {"timeZone"?: IANA adı, ör. "Asia/Tokyo", "label"?: string}`;
 
@@ -224,23 +230,68 @@ async function callClaude(req: CanvasRequest): Promise<unknown[]> {
   return ops;
 }
 
+const isTimeout = (err: unknown) =>
+  err instanceof Error && /abort|timeout|timed out/i.test(`${err.name} ${err.message}`);
+
+/** Denenecek Gemini modelleri ve anahtarları (tekrarlar atılır). */
+export function geminiOptions(): { models: string[]; keys: string[] } {
+  const list = (v: string | undefined) => (v ?? "").split(",").flatMap((s) => s.trim() || []);
+  const names = ["GEMINI_API_KEY", ...[2, 3, 4, 5].map((n) => `GEMINI_API_KEY_${n}`)];
+  const main = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  return {
+    models: [...new Set([main, ...list(process.env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_GEMINI_FALLBACK)])],
+    keys: [...new Set(names.flatMap((n) => list(process.env[n])))],
+  };
+}
+
+/**
+ * Kota (429) proje başınadır: aynı modeli sıradaki anahtarla dener.
+ * Yoğunluk (5xx) ve takılma modele özgüdür: anahtarla uğraşmadan sıradaki
+ * modele geçer. Hepsi doluysa süre bitene kadar baştan bir tur daha atar.
+ */
+export async function withFailover<T>(
+  { models, keys }: { models: string[]; keys: string[] },
+  call: (model: string, apiKey: string, timeoutMs: number) => Promise<T>,
+  deadline = Date.now() + TIMEOUT_MS,
+): Promise<T> {
+  let lastError: unknown = new Error("Gemini anahtarı yok");
+  for (let round = 0; round < 2; round++) {
+    for (const model of models) {
+      for (const key of keys) {
+        const left = deadline - Date.now();
+        if (left < 1000) throw lastError;
+        try {
+          return await call(model, key, Math.min(left, ATTEMPT_MS));
+        } catch (err) {
+          lastError = err;
+          const status = err instanceof ApiError ? err.status : isTimeout(err) ? 504 : 0;
+          if (status !== 429 && status < 500) throw err;
+          console.warn(`[canvas] ${model}: ${status}, sıradaki seçenek deneniyor`);
+          if (status >= 500) break;
+        }
+      }
+    }
+  }
+  throw lastError;
+}
+
 /** Gemini'yi JSON modunda ve temperature 0 ile çağırır. */
 async function callGemini(req: CanvasRequest): Promise<unknown[]> {
-  const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY?.trim(),
-    httpOptions: { timeout: TIMEOUT_MS },
+  const text = await withFailover(geminiOptions(), async (model, apiKey, timeout) => {
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout } });
+    const response = await ai.models.generateContent({
+      model,
+      contents: buildUserContent(req),
+      config: {
+        systemInstruction: SYSTEM_PROMPT + GEMINI_SUFFIX,
+        temperature: 0,
+        responseMimeType: "application/json",
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    });
+    return response.text;
   });
-  const response = await ai.models.generateContent({
-    model: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
-    contents: buildUserContent(req),
-    config: {
-      systemInstruction: SYSTEM_PROMPT + GEMINI_SUFFIX,
-      temperature: 0,
-      responseMimeType: "application/json",
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-    },
-  });
-  return parseJsonOperations(response.text);
+  return parseJsonOperations(text);
 }
 
 /** Metni işlem dizisine çevirir; bozuk çıktıda BadOutputError fırlatır. */
@@ -263,10 +314,7 @@ export function callLLM(req: CanvasRequest): Promise<unknown[]> {
 /** Hataları kullanıcıya gösterilecek kısa Türkçe mesaja çevirir. */
 export function describeLlmError(err: unknown): string {
   if (err instanceof BadOutputError) return "Yapay zekâ anlaşılır bir kutu üretemedi. İsteğini biraz farklı yazıp tekrar dene.";
-  if (
-    err instanceof Anthropic.APIConnectionTimeoutError ||
-    (err instanceof Error && /abort|timeout|timed out/i.test(`${err.name} ${err.message}`))
-  ) {
+  if (err instanceof Anthropic.APIConnectionTimeoutError || isTimeout(err) || (err instanceof ApiError && err.status === 504)) {
     return "Yanıt çok uzun sürdü. Tekrar dene.";
   }
   if (err instanceof Anthropic.APIConnectionError) return "Yapay zekâ servisine bağlanılamadı.";

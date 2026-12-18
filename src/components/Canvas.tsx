@@ -2,7 +2,7 @@
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { Check, Download, Eraser, LogOut, Moon, Sun, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { applyLayouts, applyOperations } from "@/lib/reducer";
+import { applyOperations } from "@/lib/reducer";
 import { loadBlocks, saveBlocks } from "@/lib/storage";
 import type { Block, CanvasResponse, ChatTurn, Layout, Operation } from "@/lib/types";
 import { BlockFrame } from "./BlockFrame";
@@ -160,8 +160,7 @@ export function Canvas({ user, onLogout }: { user: string; onLogout: () => void 
     commit([{ op: "update", id, patch: { layout: { w: layout.w + 2 * step, h: layout.h + step } } }], { highlight: false });
   };
   const onRemove = (id: string) => commit([{ op: "remove", id }]);
-  const onLayouts = (layouts: Map<string, Layout>) =>
-    replace({ ...stateRef.current, blocks: applyLayouts(stateRef.current.blocks, layouts) });
+  const onPlace = (id: string, layout: Layout) => commit([{ op: "update", id, patch: { layout } }], { highlight: false });
 
   /* --- Araç çubuğu --- */
   const undo = () => {
@@ -250,7 +249,7 @@ export function Canvas({ user, onLogout }: { user: string; onLogout: () => void 
           <main className="mx-auto max-w-7xl px-4 pt-16 pb-56 sm:px-6">
             <BlockGrid
               blocks={visible}
-              onLayouts={onLayouts}
+              onPlace={onPlace}
               renderBlock={(b) => (
                 <BlockFrame
                   block={b}

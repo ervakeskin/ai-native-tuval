@@ -6,5 +6,5 @@ if (!process.env.ANTHROPIC_API_KEY && !process.env.GEMINI_API_KEY) {
   process.exit(1);
 }
 process.env.GOLDEN_LIVE = "1";
-const vitest = await startVitest("test", ["golden"], { watch: false });
+const vitest = await startVitest("test", ["golden"], { watch: false, reporters: ["verbose"] });
 await vitest?.close();

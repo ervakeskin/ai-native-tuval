@@ -159,7 +159,9 @@ Ardından <http://localhost:3000> adresini açın.
 | Değişken | Açıklama |
 |---|---|
 | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) anahtarı. Ücretsiz katmanı vardır. |
-| `GEMINI_MODEL` | Varsayılan `gemini-3.8-flash`. |
+| `GEMINI_MODEL` | Varsayılan `gemini-3.5-flash-lite`. |
+| `GEMINI_API_KEY_2` … `_5` | İsteğe bağlı, başka Google projelerinin anahtarları. Öncekinin kotası dolunca (429) denenir. Aynı projenin anahtarları aynı kotayı paylaşır. |
+| `GEMINI_FALLBACK_MODEL` | Model yoğunsa (5xx) ya da 12 sn yanıt vermezse sırayla denenecek modeller. Varsayılan `gemini-3.1-flash-lite,gemini-3.8-flash`. |
 | `ANTHROPIC_API_KEY` | Claude anahtarı (ücretli). |
 | `ANTHROPIC_MODEL` | Varsayılan `claude-opus-5-5`. |
 | `ANTHROPIC_EFFORT` | `low` / `medium` / `high` / `none`. Varsayılan `low`. Effort desteklemeyen modelde `none`. |
@@ -173,7 +175,8 @@ Sorgu başına yaklaşık 3.000 girdi ve 600 çıktı token'ı varsayımıyla; �
 
 | Model | 1M token fiyatı (girdi / çıktı) | Sorgu başına |
 |---|---|---|
-| Gemini 3.8 Flash, ücretsiz katman | 0 | 0 $ |
+| Gemini (üç model de), ücretsiz katman | 0 | 0 $ |
+| Gemini 3.5 Flash-Lite, ücretli | 0,30 $ / 2,50 $ | ≈ 0,0024 $ |
 | Gemini 3.8 Flash, ücretli | 0,75 $ / 3,75 $ (1 Ocak 2027'den itibaren 1,50 $ / 7,50 $) | ≈ 0,005 $ (sonra ≈ 0,009 $) |
 | Claude Opus 5.5 | 4 $ / 20 $ | ≈ 0,024 $ |
 
@@ -205,10 +208,10 @@ Hiç anahtar yoksa "Demo modu" rozeti görünür ve kutular bir dil modeliyle de
 
 | Test | Sonuç (18 Aralık 2026) |
 |---|---|
-| Birim testleri (reducer, yerleşim, doğrulama, bozuk çıktı) | 24/24 geçti |
+| Birim testleri (reducer, yerleşim, doğrulama, bozuk çıktı, anahtar/model yedekleme) | 29/29 geçti |
 | Golden set, demo modu | 10/10 geçti |
-| Golden set, gerçek model | Henüz çalıştırılmadı (API anahtarı gerekiyor) |
-| Playwright: Z1–Z7 ve Z9, mobil, 3 ekran görüntüsü karşılaştırması | 7/7 geçti |
+| Golden set, gerçek model (Gemini, ücretsiz katman) | 10/10 geçti |
+| Playwright: Z1–Z7 ve Z9, mobil, 3 ekran görüntüsü karşılaştırması | 8/8 geçti |
 
 - **Determinizm:** Model adı, istem ve şema sabittir; Gemini `temperature: 0` ile çağrılır. Claude Opus 5.5 bu parametreyi kabul etmediği için ona gönderilmez. `temperature: 0` bile birebir aynı çıktıyı garanti etmez; bu yüzden gerçek model testi metnin tamamını değil, kutu tipini, şemayı ve tarih/şehir gibi nesnel alanları denetler.
 - **Golden set:** [`golden.json`](golden.json) 10 niyet ve beklenen tanımı içerir. Saat `2026-12-18T10:00` olarak sabittir.

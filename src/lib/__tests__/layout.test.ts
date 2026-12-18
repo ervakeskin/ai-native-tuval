@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { ApiError } from "@google/genai";
+import { describe, expect, it, vi } from "vitest";
 import { mockOperations } from "../mock";
 import { applyOperations } from "../reducer";
 import { parseOperations } from "../schema";
-import { BadOutputError, describeLlmError, parseJsonOperations } from "../server/llm";
+import { BadOutputError, describeLlmError, geminiOptions, parseJsonOperations, withFailover } from "../server/llm";
 import { allowRequest } from "../server/rate-limit";
 import type { Block, Layout } from "../types";
 
@@ -92,5 +93,40 @@ describe("bozuk çıktı ve sınırlar", () => {
     for (let i = 0; i < 20; i++) expect(allowRequest("ip", now)).toBe(true);
     expect(allowRequest("ip", now)).toBe(false);
     expect(allowRequest("ip", now + 60_001)).toBe(true);
+  });
+});
+
+describe("Gemini yedekleri", () => {
+  const options = { models: ["ana", "yedek"], keys: ["a", "b"] };
+  const run = async (fail: Record<string, number>) => {
+    const tried: string[] = [];
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await withFailover(options, async (model, key) => {
+      tried.push(`${model}-${key}`);
+      const status = fail[`${model}-${key}`] ?? fail[model];
+      if (status) throw new ApiError({ status, message: "x" });
+      return "tamam";
+    }).catch((e: ApiError) => e.status);
+    return { tried, result };
+  };
+
+  it("kota dolunca aynı modeli sıradaki anahtarla dener", async () => {
+    expect(await run({ "ana-a": 429 })).toEqual({ tried: ["ana-a", "ana-b"], result: "tamam" });
+  });
+  it("model yoğunsa anahtar denemeden sıradaki modele geçer", async () => {
+    expect(await run({ ana: 503 })).toEqual({ tried: ["ana-a", "yedek-a"], result: "tamam" });
+  });
+  it("geçersiz istekte başka seçenek denemez", async () => {
+    expect(await run({ ana: 400 })).toEqual({ tried: ["ana-a"], result: 400 });
+  });
+  it("hepsi doluysa iki turdan sonra vazgeçer", async () => {
+    const r = await run({ ana: 503, yedek: 429 });
+    expect(r.tried).toHaveLength(6);
+    expect(r.result).toBe(429);
+  });
+  it("kopya anahtarı bir kez sayar", () => {
+    for (const [k, v] of [["", "a"], ["_2", "b"], ["_3", "b"], ["_4", ""], ["_5", ""]]) vi.stubEnv(`GEMINI_API_KEY${k}`, v);
+    expect(geminiOptions().keys).toEqual(["a", "b"]);
+    vi.unstubAllEnvs();
   });
 });

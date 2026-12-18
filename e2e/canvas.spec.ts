@@ -108,6 +108,36 @@ test("Z5, Z7: sürüklenen ve boyutlandırılan kutu yenilemeden sonra aynı yer
   expect(await cell.boundingBox()).toEqual(final);
 });
 
+test("Z5: sürüklenen kutunun üzerinden geçtiği kutular yerinde kalır", async ({ page }) => {
+  await login(page);
+  for (const text of ["Final sınavıma geri sayım koy", "İstanbul hava durumu", "Tokyo'da saat kaç?"]) {
+    await ask(page, text);
+    await yes(page);
+  }
+  const place = (i: number) => cells(page).nth(i).boundingBox();
+  const [first, second, third] = [await place(0), await place(1), await place(2)];
+
+  // Saati ikinci ve birinci kutunun üzerinden geçirip sol alttaki boşluğa bırak.
+  await page.mouse.move(third!.x + 60, third!.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(second!.x + 60, second!.y + 20, { steps: 10 });
+  await page.mouse.move(first!.x + 60, first!.y + 20, { steps: 10 });
+  await page.mouse.move(first!.x + 60, first!.y + 290, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await place(2))!.y).toBeGreaterThan(first!.y + 200);
+  await page.waitForTimeout(300);
+  expect(await place(0)).toEqual(first);
+  expect(await place(1)).toEqual(second);
+
+  // Dolu bir yere bırakılırsa yalnızca oradaki kutu aşağı kayar.
+  await page.mouse.move(second!.x + 60, second!.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(first!.x + 60, first!.y + 20, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await place(0))!.y).toBeGreaterThan(first!.y + 100);
+  expect((await place(1))!.y).toBe(first!.y);
+});
+
 test("Z6: kutu istekle iyileştirilir, menüden büyütülür ve silinir, geri alınır", async ({ page }) => {
   await login(page);
   await ask(page, "Final sınavıma geri sayım koy");

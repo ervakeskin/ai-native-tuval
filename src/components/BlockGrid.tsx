@@ -1,15 +1,18 @@
 "use client";
 import { useMemo } from "react";
 import ReactGridLayout, { useContainerWidth } from "react-grid-layout";
-import { noCompactor } from "react-grid-layout/core";
+import { getCompactor, type LayoutItem } from "react-grid-layout/core";
 import { COLS, GAP, MIN_H, MIN_W, ROW_HEIGHT } from "@/lib/layout";
 import type { Block, Layout } from "@/lib/types";
 
 const MOBILE = 720;
+// Sürüklerken altındaki kutulara dokunma; çakışmayı bırakınca reducer çözer.
+// (Varsayılan davranış, üzerinden geçilen kutuları kalıcı olarak iter.)
+const overlapWhileDragging = getCompactor(null, true);
 
 type Props = {
   blocks: Block[];
-  onLayouts: (layouts: Map<string, Layout>) => void;
+  onPlace: (id: string, layout: Layout) => void;
   renderBlock: (block: Block) => React.ReactNode;
 };
 
@@ -18,7 +21,7 @@ type Props = {
  * kendiliğinden kapanmaz. Dar ekranda kutular tek sütunda sıralanır ve
  * kayıtlı masaüstü konumları değişmez.
  */
-export function BlockGrid({ blocks, onLayouts, renderBlock }: Props) {
+export function BlockGrid({ blocks, onPlace, renderBlock }: Props) {
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
   const mobile = width < MOBILE;
 
@@ -29,8 +32,11 @@ export function BlockGrid({ blocks, onLayouts, renderBlock }: Props) {
     return sorted.map((b, i) => ({ i: b.id, x: 0, y: ends[i] - b.layout!.h, w: 1, h: b.layout!.h }));
   }, [blocks, mobile]);
 
-  const save = (next: readonly ({ i: string } & Layout)[]) =>
-    onLayouts(new Map(next.map(({ i, x, y, w, h }) => [i, { x, y, w, h }])));
+  const save = (_: unknown, before: LayoutItem | null, after: LayoutItem | null) => {
+    if (!before || !after) return;
+    const { i, x, y, w, h } = after;
+    if (x !== before.x || y !== before.y || w !== before.w || h !== before.h) onPlace(i, { x, y, w, h });
+  };
 
   return (
     <div ref={containerRef}>
@@ -41,7 +47,7 @@ export function BlockGrid({ blocks, onLayouts, renderBlock }: Props) {
           gridConfig={{ cols: mobile ? 1 : COLS, rowHeight: ROW_HEIGHT, margin: [GAP, GAP], containerPadding: [0, 0] }}
           dragConfig={{ enabled: !mobile, handle: ".drag-handle", cancel: "button,input,a" }}
           resizeConfig={{ enabled: !mobile, handles: ["se"] }}
-          compactor={noCompactor}
+          compactor={overlapWhileDragging}
           onDragStop={save}
           onResizeStop={save}
         >
