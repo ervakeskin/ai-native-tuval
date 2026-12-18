@@ -1,26 +1,164 @@
 @import "tailwindcss";
+@import "react-grid-layout/css/styles.css";
+
+/* Tema, <html> üzerindeki .dark sınıfıyla seçilir (bkz. layout.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #f6f5f1;
+  --surface: #ffffff;
+  --ink: #1c1b19;
+  --muted: #77736b;
+  --faint: #b9b4aa;
+  --line: #e6e3dc;
+  --accent: #2f6f5e;
+  --accent-soft: #e3efe9;
+  --danger: #b4432f;
+  --dot: #dcd8cf;
+  --c1: #2f6f5e;
+  --c2: #c98a3a;
+  --c3: #5b6fb3;
+  --c4: #b4432f;
+  --c5: #7d8b5a;
+  --c6: #8a5a8c;
+}
+
+.dark {
+  --paper: #141413;
+  --surface: #1c1c1a;
+  --ink: #ecebe6;
+  --muted: #9a968d;
+  --faint: #5c5951;
+  --line: #2c2b28;
+  --accent: #6fbfa6;
+  --accent-soft: #20302b;
+  --danger: #e07a64;
+  --dot: #262522;
+  --c1: #6fbfa6;
+  --c2: #e2ab5e;
+  --c3: #8c9ce0;
+  --c4: #e07a64;
+  --c5: #a9b87f;
+  --c6: #c391c5;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--paper);
+  /* Tuval hissi: çok silik bir nokta ızgarası */
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Yükleme sırasında giriş alanının altında kayan ince çizgi */
+@keyframes tuval-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.tuval-scan {
+  animation: tuval-scan 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Markdown içeriği için sade tipografi */
+.md > * + * {
+  margin-top: 0.6em;
+}
+.md h1,
+.md h2,
+.md h3 {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.md h1 {
+  font-size: 1.15rem;
+}
+.md h2 {
+  font-size: 1.05rem;
+}
+.md h3 {
+  font-size: 0.95rem;
+}
+.md ul {
+  list-style: disc;
+  padding-left: 1.2em;
+}
+.md ol {
+  list-style: decimal;
+  padding-left: 1.2em;
+}
+.md a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md code {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.85em;
+  background: var(--paper);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.md pre code {
+  display: block;
+  padding: 0.75em;
+  overflow-x: auto;
+}
+.md blockquote {
+  border-left: 2px solid var(--line);
+  padding-left: 0.8em;
+  color: var(--muted);
+}
+.md table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.md th,
+.md td {
+  border: 1px solid var(--line);
+  padding: 0.25em 0.5em;
+}
+
+/* Izgara: bırakma yeri tema rengini alsın, açık menü diğer kutuların üstünde kalsın */
+.react-grid-item.react-grid-placeholder {
+  background: var(--accent);
+  border-radius: 1rem;
+  opacity: 0.12;
+}
+.react-grid-item:has([data-menu-open]) {
+  z-index: 5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

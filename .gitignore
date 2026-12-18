@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# örnek ortam dosyası depoya girsin
+!.env.example
+
+# playwright
+/test-results/
+/playwright-report/

@@ -1,0 +1,15 @@
+{
+  "now": "2026-12-18T10:00",
+  "cases": [
+    { "intent": "15 Ocak final sınavıma geri sayım koy", "type": "countdown", "data": { "target": "2027-01-15" } },
+    { "intent": "3 gün sonraki ödev teslimine geri sayım", "type": "countdown", "data": { "target": "2026-12-21" } },
+    { "intent": "Bugünkü yapılacaklarım: rapor yaz, markete git, spor", "type": "checklist", "data": { "items": [{ "text": "Rapor yaz" }, { "text": "Markete git" }, { "text": "Spor" }] } },
+    { "intent": "İstanbul hava durumu", "type": "weather", "data": { "city": "İstanbul" } },
+    { "intent": "Ankara'da hava nasıl?", "type": "weather", "data": { "city": "Ankara" } },
+    { "intent": "25 dakikalık pomodoro başlat", "type": "timer", "data": { "mode": "pomodoro", "minutes": 25 } },
+    { "intent": "Tokyo'da saat kaç?", "type": "clock", "data": { "timeZone": "Asia/Tokyo" } },
+    { "intent": "Not al: yarın danışman hocaya mail at", "type": "note", "data": {} },
+    { "intent": "Hangi derse ne kadar çalıştığımı grafikte göster", "type": "chart", "data": {} },
+    { "intent": "https://github.com bağlantısını sakla", "type": "link-list", "data": { "links": [{ "url": "https://github.com" }] } }
+  ]
+}
